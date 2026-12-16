@@ -1,0 +1,37 @@
+services:
+  nats:
+    image: nats:2
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - nats_data:/data
+
+  order-service:
+    build:
+      context: .
+      dockerfile: cmd/order-service/Dockerfile
+    depends_on:
+      - nats
+    environment:
+      NATS_URL: "http://nats:4222"
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: cmd/payment-service/Dockerfile
+    depends_on:
+      - nats
+    environment:
+      NATS_URL: "http://nats:4222"
+
+  gateway:
+    image: nginx
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - order-service
+      - payment-service
+
+volumes:
+  nats_data:
