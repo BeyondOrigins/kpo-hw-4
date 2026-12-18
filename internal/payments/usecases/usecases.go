@@ -1,15 +1,31 @@
 package usecases
 
-import "hw-4/internal/payments/entities"
+import (
+	"hw-4/internal/id"
+	"hw-4/internal/payments/entities"
+	"hw-4/internal/payments/ports"
+)
 
-func CreateAccount(userId entities.ID) error {
+type App struct {
+	repo   ports.PaymentRepository
+	outbox ports.OutboxRepository
+}
+
+func NewApp(repo ports.PaymentRepository, outbox ports.OutboxRepository) *App {
+	return &App{
+		repo:   repo,
+		outbox: outbox,
+	}
+}
+
+func (app *App) CreateAccount(userId id.ID) error {
 	return nil
 }
 
-func TopUpAccount(userId entities.ID, money entities.Money) error {
+func (app *App) TopUpAccount(userId id.ID, money entities.Money) error {
 	return nil
 }
 
-func ViewBalance(userId entities.ID) (entities.Money, error) {
+func (app *App) ViewBalance(userId id.ID) (entities.Money, error) {
 	return 0, nil
 }

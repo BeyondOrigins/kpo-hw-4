@@ -20,8 +20,10 @@ services:
       dockerfile: cmd/payment-service/Dockerfile
     depends_on:
       - nats
+      - payments-db
     environment:
       NATS_URL: "http://nats:4222"
+      DATABASE_URL: "postgres://payments:payments_dev@payments-db:5432/payments?sslmode=disable"
 
   gateway:
     image: nginx
@@ -33,5 +35,16 @@ services:
       - order-service
       - payment-service
 
+  payments-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments_dev
+    volumes:
+      - payments_db_data:/var/lib/postgresql
+    ports:
+      - "5432:5432"
 volumes:
   nats_data:
+  payments_db_data:
