@@ -2,17 +2,23 @@ package ports
 
 import (
 	"context"
-	"hw-4/internal/id"
+	"time"
 )
 
-type OutboxEvent struct {
-	EventID id.ID
-	Topic   string
-	Payload []byte
+type OutboxMessage struct {
+	ID             string
+	AggregateID    string
+	IdempotencyKey string
+	Topic          string
+	DataType       string
+	Payload        []byte
+	CreatedAt      time.Time
+	PublishedAt    *time.Time
 }
 
 type OutboxRepository interface {
-	GetPending(ctx context.Context) ([]OutboxEvent, error)
-	MarkPublished(ctx context.Context, id id.ID) error
-	AddEvent(ctx context.Context, event OutboxEvent) error
+	GetPending(ctx context.Context) ([]OutboxMessage, error)
+	MarkPublished(ctx context.Context, id string) error
+	AddMessage(ctx context.Context, event OutboxMessage) error
+	DeleteMessage(id string) error
 }

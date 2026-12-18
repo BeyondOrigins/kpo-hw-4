@@ -2,16 +2,18 @@ package ports
 
 import (
 	"context"
-	"hw-4/internal/id"
+	"hw-4/internal/payments/entities"
 )
 
-type Event struct {
-	EventID id.ID
-	Payload []byte
-	Topic   string
+type PaymentCommand struct {
+	MessageID      string
+	IdempotencyKey string
+	OrderID        string
+	UserID         string
+	Amount         entities.Money
 }
 
-type HandlerFunc func(context.Context, Event) error
+type HandlerFunc func(context.Context, PaymentCommand) error
 
 type MessageConsumer interface {
 	Consume(

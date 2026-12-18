@@ -1,13 +1,14 @@
 package ports
 
 import (
-	"hw-4/internal/id"
+	"context"
 	"hw-4/internal/payments/entities"
 )
 
 type PaymentRepository interface {
-	AddAccount(acc entities.Account) error
-	TopUpAccount(userID id.ID, money entities.Money) error
-	DeleteAccount(userID id.ID) error
-	GetAccountMoney(userID id.ID) (entities.Money, error)
+	AddAccount(ctx context.Context, acc entities.Account) error
+	TopUpAccount(ctx context.Context, userID string, money entities.Money) error
+	DeleteAccount(ctx context.Context, userID string) error
+	GetAccountMoney(ctx context.Context, userID string) (entities.Money, error)
+	DeductMoney(ctx context.Context, userID string, money entities.Money) error
 }

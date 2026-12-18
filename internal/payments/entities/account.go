@@ -2,18 +2,17 @@ package entities
 
 import (
 	"errors"
-	"hw-4/internal/id"
 	"math"
 )
 
 type Money int64
 
 type Account struct {
-	userID      id.ID
+	userID      string
 	moneyAmount Money
 }
 
-func NewAccount(userID id.ID, moneyAmount Money) (*Account, error) {
+func NewAccount(userID string, moneyAmount Money) (*Account, error) {
 	if moneyAmount < 0 {
 		return nil, errors.New("Money amount cannot be negative")
 	}
@@ -49,6 +48,6 @@ func (acc *Account) GetMoneyAmount() Money {
 	return acc.moneyAmount
 }
 
-func (acc *Account) GetUserID() id.ID {
+func (acc *Account) GetUserID() string {
 	return acc.userID
 }
