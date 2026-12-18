@@ -7,7 +7,7 @@ import (
 
 type PaymentRepository interface {
 	AddAccount(acc entities.Account) error
-	TopUpAccount(userId id.ID, money entities.Money) error
-	DeleteAccount(userId id.ID) error
-	GetAccountMoney(userId id.ID) (entities.Money, error)
+	TopUpAccount(userID id.ID, money entities.Money) error
+	DeleteAccount(userID id.ID) error
+	GetAccountMoney(userID id.ID) (entities.Money, error)
 }

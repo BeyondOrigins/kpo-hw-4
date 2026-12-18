@@ -1,14 +1,18 @@
 package ports
 
-import "hw-4/internal/id"
+import (
+	"context"
+	"hw-4/internal/id"
+)
 
 type OutboxEvent struct {
-	EventId id.ID
+	EventID id.ID
 	Topic   string
-	Payload string
+	Payload []byte
 }
 
 type OutboxRepository interface {
-	GetPending() ([]OutboxEvent, error)
-	MarkPublished(id id.ID) error
+	GetPending(ctx context.Context) ([]OutboxEvent, error)
+	MarkPublished(ctx context.Context, id id.ID) error
+	AddEvent(ctx context.Context, event OutboxEvent) error
 }

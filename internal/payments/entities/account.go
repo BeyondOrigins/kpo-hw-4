@@ -9,16 +9,16 @@ import (
 type Money int64
 
 type Account struct {
-	userId      id.ID
+	userID      id.ID
 	moneyAmount Money
 }
 
-func NewAccount(userId id.ID, moneyAmount Money) (*Account, error) {
+func NewAccount(userID id.ID, moneyAmount Money) (*Account, error) {
 	if moneyAmount < 0 {
 		return nil, errors.New("Money amount cannot be negative")
 	}
 	return &Account{
-		userId:      userId,
+		userID:      userID,
 		moneyAmount: moneyAmount,
 	}, nil
 }
@@ -50,5 +50,5 @@ func (acc *Account) GetMoneyAmount() Money {
 }
 
 func (acc *Account) GetUserID() id.ID {
-	return acc.userId
+	return acc.userID
 }
