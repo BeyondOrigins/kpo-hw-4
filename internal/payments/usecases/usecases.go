@@ -17,6 +17,7 @@ func NewApp(
 	outbox ports.OutboxRepository,
 	inbox ports.InboxRepository,
 	broker ports.Broker,
+	uow ports.UnitOfWork,
 ) *App {
 	return &App{
 		repo:   repo,

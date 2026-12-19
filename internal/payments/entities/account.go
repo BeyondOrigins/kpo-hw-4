@@ -8,17 +8,17 @@ import (
 type Money int64
 
 type Account struct {
-	userID      string
-	moneyAmount Money
+	userID  string
+	balance Money
 }
 
-func NewAccount(userID string, moneyAmount Money) (*Account, error) {
-	if moneyAmount < 0 {
+func NewAccount(userID string, balance Money) (*Account, error) {
+	if balance < 0 {
 		return nil, errors.New("Money amount cannot be negative")
 	}
 	return &Account{
-		userID:      userID,
-		moneyAmount: moneyAmount,
+		userID:  userID,
+		balance: balance,
 	}, nil
 }
 
@@ -26,26 +26,26 @@ func (acc *Account) AddMoney(money Money) error {
 	if money < 0 {
 		return errors.New("Money amount cannot be negative")
 	}
-	if money > Money(math.MaxInt64)-acc.moneyAmount {
+	if money > Money(math.MaxInt64)-acc.balance {
 		return errors.New("Balance overflow")
 	}
-	acc.moneyAmount += money
+	acc.balance += money
 	return nil
 }
 
-func (acc *Account) Debit(money Money) error {
+func (acc *Account) DeductMoney(money Money) error {
 	if money < 0 {
 		return errors.New("Money amount cannot be negative")
 	}
-	if money > acc.moneyAmount {
+	if money > acc.balance {
 		return errors.New("Not enough money")
 	}
-	acc.moneyAmount -= money
+	acc.balance -= money
 	return nil
 }
 
-func (acc *Account) GetMoneyAmount() Money {
-	return acc.moneyAmount
+func (acc *Account) GetBalance() Money {
+	return acc.balance
 }
 
 func (acc *Account) GetUserID() string {

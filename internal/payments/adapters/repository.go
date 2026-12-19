@@ -4,6 +4,7 @@ import (
 	"context"
 	"hw-4/internal/payments/entities"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -21,7 +22,13 @@ func (repo *PostgresPaymentRepository) AddAccount(
 	ctx context.Context,
 	acc entities.Account,
 ) error {
-	return nil
+	_, err := repo.pool.Exec(
+		ctx,
+		"INSERT INTO accounts (user_id, balance) VALUES ($1, $2)",
+		acc.GetUserID(),
+		acc.GetBalance(),
+	)
+	return err
 }
 
 func (repo *PostgresPaymentRepository) TopUpAccount(
@@ -29,17 +36,43 @@ func (repo *PostgresPaymentRepository) TopUpAccount(
 	userID string,
 	money entities.Money,
 ) error {
-	return nil
+	tx, err := repo.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	acc, err := getAccountForUpdate(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if err = acc.AddMoney(money); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		ctx,
+		"UPDATE accounts SET balance = $1 WHERE user_id = $2",
+		acc.GetBalance(),
+		acc.GetUserID(),
+	); err != nil {
+		return err
+	}
+	err = tx.Commit(ctx)
+	return err
 }
 
 func (repo *PostgresPaymentRepository) DeleteAccount(
 	ctx context.Context,
 	userID string,
 ) error {
-	return nil
+	_, err := repo.pool.Exec(
+		ctx,
+		"DELETE FROM accounts WHERE user_id = $1",
+		userID,
+	)
+	return err
 }
 
-func (repo *PostgresPaymentRepository) GetAccountMoney(
+func (repo *PostgresPaymentRepository) GetAccountBalance(
 	ctx context.Context,
 	userID string) (entities.Money, error) {
 	var balance entities.Money
@@ -51,4 +84,23 @@ func (repo *PostgresPaymentRepository) GetAccountMoney(
 	).Scan(&balance)
 
 	return balance, err
+}
+
+func getAccountForUpdate(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID string,
+) (*entities.Account, error) {
+	var balance entities.Money
+
+	err := tx.QueryRow(
+		ctx,
+		"SELECT balance FROM accounts WHERE user_id = $1 FOR UPDATE",
+		userID,
+	).Scan(&balance)
+	if err != nil {
+		return nil, err
+	}
+
+	return entities.NewAccount(userID, balance)
 }
