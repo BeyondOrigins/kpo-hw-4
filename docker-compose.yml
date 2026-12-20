@@ -11,8 +11,10 @@ services:
       dockerfile: cmd/order-service/Dockerfile
     depends_on:
       - nats
+      - orders-db
     environment:
-      NATS_URL: "http://nats:4222"
+      NATS_URL: "nats://nats:4222"
+      DATABASE_URL: "postgres://orders:orders_dev@orders-db:5432/orders?sslmode=disable"
 
   payment-service:
     build:
@@ -20,8 +22,10 @@ services:
       dockerfile: cmd/payment-service/Dockerfile
     depends_on:
       - nats
+      - payments-db
     environment:
-      NATS_URL: "http://nats:4222"
+      NATS_URL: "nats://nats:4222"
+      DATABASE_URL: "postgres://payments:payments_dev@payments-db:5432/payments?sslmode=disable"
 
   gateway:
     image: nginx
@@ -32,6 +36,54 @@ services:
     depends_on:
       - order-service
       - payment-service
+      - swagger
 
+  swagger:
+    image: swaggerapi/swagger-ui
+    environment:
+      BASE_URL: "/swagger"
+      SWAGGER_JSON: "/spec/openapi.yaml"
+      VALIDATOR_URL: "none"
+      TRY_IT_OUT_ENABLED: "true"
+    volumes:
+      - ./swagger/openapi.yaml:/spec/openapi.yaml:ro
+
+  api-tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+    depends_on:
+      - gateway
+    environment:
+      API_URL: "http://gateway"
+      NATS_URL: "nats://nats:4222"
+      PAYMENTS_DATABASE_URL: "postgres://payments:payments_dev@payments-db:5432/payments?sslmode=disable"
+      ORDERS_DATABASE_URL: "postgres://orders:orders_dev@orders-db:5432/orders?sslmode=disable"
+
+  payments-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments_dev
+    volumes:
+      - payments_db_data:/var/lib/postgresql
+      - ./migrations/payments:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+  orders-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders_dev
+    volumes:
+      - orders_db_data:/var/lib/postgresql
+      - ./migrations/orders:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5433:5432"
 volumes:
   nats_data:
+  payments_db_data:
+  orders_db_data:
