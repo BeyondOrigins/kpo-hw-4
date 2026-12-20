@@ -6,13 +6,33 @@ import (
 	"hw-4/internal/payments/ports"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type PostrgesPaymentTransaction struct {
+type PostgresPaymentTransaction struct {
 	tx pgx.Tx
 }
 
-func (t *PostrgesPaymentTransaction) DeductMoney(
+type PostgresUnitOfWork struct {
+	pool *pgxpool.Pool
+}
+
+func NewPostgresUnitOfWork(pool *pgxpool.Pool) *PostgresUnitOfWork {
+	return &PostgresUnitOfWork{
+		pool: pool,
+	}
+}
+
+func (uow *PostgresUnitOfWork) Run(
+	ctx context.Context,
+	fn func(ports.PaymentTransaction) error,
+) error {
+	return pgx.BeginFunc(ctx, uow.pool, func(tx pgx.Tx) error {
+		return fn(&PostgresPaymentTransaction{tx: tx})
+	})
+}
+
+func (t *PostgresPaymentTransaction) DeductMoney(
 	ctx context.Context,
 	userID string,
 	money entities.Money,
@@ -35,16 +55,16 @@ func (t *PostrgesPaymentTransaction) DeductMoney(
 	return nil
 }
 
-func (t *PostrgesPaymentTransaction) MarkProcessed(
+func (t *PostgresPaymentTransaction) MarkProcessed(
 	ctx context.Context,
 	messageID string,
 ) error {
-	return nil
+	return markInboxProcessed(ctx, t.tx, messageID)
 }
 
-func (t *PostrgesPaymentTransaction) AddOutboxMessage(
+func (t *PostgresPaymentTransaction) AddOutboxMessage(
 	ctx context.Context,
 	message ports.OutboxMessage,
 ) error {
-	return nil
+	return addOutboxMessage(ctx, t.tx, message)
 }

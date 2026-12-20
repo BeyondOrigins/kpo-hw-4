@@ -14,7 +14,7 @@ services:
       - orders-db
     environment:
       NATS_URL: "nats://nats:4222"
-      DATABASE_URL: "postgres://orders:orders_dev@payments-db:5432/orders?sslmode=disable"
+      DATABASE_URL: "postgres://orders:orders_dev@orders-db:5432/orders?sslmode=disable"
 
   payment-service:
     build:

@@ -2,8 +2,11 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+var ErrInboxMessageNotPending = errors.New("inbox message is missing or already processed")
 
 type InboxMessage struct {
 	ID             string

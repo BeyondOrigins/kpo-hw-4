@@ -10,6 +10,7 @@ type App struct {
 	outbox ports.OutboxRepository
 	inbox  ports.InboxRepository
 	broker ports.Broker
+	uow    ports.UnitOfWork
 }
 
 func NewApp(
@@ -24,6 +25,7 @@ func NewApp(
 		outbox: outbox,
 		inbox:  inbox,
 		broker: broker,
+		uow:    uow,
 	}
 }
 
