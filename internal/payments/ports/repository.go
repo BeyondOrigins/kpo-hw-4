@@ -2,8 +2,11 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"hw-4/internal/payments/entities"
 )
+
+var ErrAccountNotFound = errors.New("Account not found")
 
 type PaymentRepository interface {
 	AddAccount(ctx context.Context, acc entities.Account) error

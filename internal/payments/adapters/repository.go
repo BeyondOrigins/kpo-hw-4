@@ -2,7 +2,9 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"hw-4/internal/payments/entities"
+	"hw-4/internal/payments/ports"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -64,12 +66,18 @@ func (repo *PostgresPaymentRepository) DeleteAccount(
 	ctx context.Context,
 	userID string,
 ) error {
-	_, err := repo.pool.Exec(
+	result, err := repo.pool.Exec(
 		ctx,
 		"DELETE FROM accounts WHERE user_id = $1",
 		userID,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return ports.ErrAccountNotFound
+	}
+	return nil
 }
 
 func (repo *PostgresPaymentRepository) GetAccountBalance(
@@ -82,6 +90,10 @@ func (repo *PostgresPaymentRepository) GetAccountBalance(
 		"SELECT balance FROM accounts WHERE user_id = $1",
 		userID,
 	).Scan(&balance)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ports.ErrAccountNotFound
+	}
 
 	return balance, err
 }
@@ -99,6 +111,9 @@ func getAccountForUpdate(
 		userID,
 	).Scan(&balance)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ports.ErrAccountNotFound
+		}
 		return nil, err
 	}
 

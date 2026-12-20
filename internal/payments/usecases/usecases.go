@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"context"
 	"hw-4/internal/payments/entities"
 	"hw-4/internal/payments/ports"
 )
@@ -29,14 +30,15 @@ func NewApp(
 	}
 }
 
-func (app *App) CreateAccount(userID string) error {
+func (app *App) CreateAccount(ctx context.Context, userID string) error {
+
 	return nil
 }
 
-func (app *App) TopUpAccount(userID string, money entities.Money) error {
+func (app *App) TopUpAccount(ctx context.Context, userID string, money entities.Money) error {
 	return nil
 }
 
-func (app *App) ViewBalance(userID string) (entities.Money, error) {
+func (app *App) ViewBalance(ctx context.Context, userID string) (entities.Money, error) {
 	return 0, nil
 }

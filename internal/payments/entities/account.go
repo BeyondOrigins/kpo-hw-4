@@ -1,7 +1,6 @@
 package entities
 
 import (
-	"errors"
 	"math"
 )
 
@@ -14,7 +13,7 @@ type Account struct {
 
 func NewAccount(userID string, balance Money) (*Account, error) {
 	if balance < 0 {
-		return nil, errors.New("Money amount cannot be negative")
+		return nil, ErrNegMoneyAmount
 	}
 	return &Account{
 		userID:  userID,
@@ -24,10 +23,10 @@ func NewAccount(userID string, balance Money) (*Account, error) {
 
 func (acc *Account) AddMoney(money Money) error {
 	if money < 0 {
-		return errors.New("Money amount cannot be negative")
+		return ErrNegMoneyAmount
 	}
 	if money > Money(math.MaxInt64)-acc.balance {
-		return errors.New("Balance overflow")
+		return ErrBalanceOverflow
 	}
 	acc.balance += money
 	return nil
@@ -35,10 +34,10 @@ func (acc *Account) AddMoney(money Money) error {
 
 func (acc *Account) DeductMoney(money Money) error {
 	if money < 0 {
-		return errors.New("Money amount cannot be negative")
+		return ErrNegMoneyAmount
 	}
 	if money > acc.balance {
-		return errors.New("Not enough money")
+		return ErrNotEnoughMoney
 	}
 	acc.balance -= money
 	return nil
