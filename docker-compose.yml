@@ -36,6 +36,30 @@ services:
     depends_on:
       - order-service
       - payment-service
+      - swagger
+
+  swagger:
+    image: swaggerapi/swagger-ui
+    environment:
+      BASE_URL: "/swagger"
+      SWAGGER_JSON: "/spec/openapi.yaml"
+      VALIDATOR_URL: "none"
+      TRY_IT_OUT_ENABLED: "true"
+    volumes:
+      - ./swagger/openapi.yaml:/spec/openapi.yaml:ro
+
+  api-tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+    depends_on:
+      - gateway
+    environment:
+      API_URL: "http://gateway"
+      NATS_URL: "nats://nats:4222"
+      PAYMENTS_DATABASE_URL: "postgres://payments:payments_dev@payments-db:5432/payments?sslmode=disable"
+      ORDERS_DATABASE_URL: "postgres://orders:orders_dev@orders-db:5432/orders?sslmode=disable"
 
   payments-db:
     image: postgres:18

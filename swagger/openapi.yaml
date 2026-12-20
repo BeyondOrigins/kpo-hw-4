@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: ВышМаркет API
+  version: 1.0.0
+  description: |
+    API сервисов заказов и платежей через NGINX Gateway.
+
+    В каждом запросе в разделе Parameters укажите идентификатор пользователя
+    в поле X-User-ID. Для связанных операций используйте один и тот же
+    идентификатор, для независимых проверок — новый.
+    Тело JSON редактируется в операциях пополнения счёта и создания заказа.
+    Создание счёта и получение данных используют заголовок и параметры пути.
+    Все суммы — целые числа в минимальных денежных единицах (int64).
+
+    **Успешная оплата:** создайте счёт, пополните его на 100, создайте заказ
+    на 40. Скопируйте id из ответа и запрашивайте статус, пока он не станет
+    FINISHED. Остаток на счёте составит 60.
+
+    **Нехватка средств:** создайте заказ на сумму выше текущего баланса.
+    Итоговый статус — CANCELLED, баланс останется прежним.
+
+    **Отсутствие счёта:** смените X-User-ID на новый и создайте заказ.
+    Итоговый статус — CANCELLED. Список заказов доступен даже без счёта.
+
+    **Граничные значения:** нулевая сумма допустима. Для проверки переполнения
+    пополните новый счёт на 9223372036854775807 и попробуйте пополнить его на 1.
+    Введите большое число целиком в редакторе JSON.
+
+    **Повторная доставка:** сервис платежей обрабатывает каждую задачу оплаты
+    один раз по ключу идемпотентности. Два отдельных HTTP-запроса создания
+    заказа создают два заказа с разными идентификаторами. Проверка дубликатов
+    сообщений и параллельных операций входит в набор интеграционных тестов.
+
+    Если в HTTP-запросе отсутствует обязательный заголовок X-User-ID,
+    сервис возвращает 400. Ошибки API возвращаются в формате text/plain.
+    При неверном HTTP-методе возвращается 405.
+servers:
+  - url: /
+    description: NGINX Gateway
+tags:
+  - name: Payments
+    description: Управление счётом пользователя
+  - name: Orders
+    description: Создание заказа и получение результатов оплаты
+paths:
+  /accounts:
+    post:
+      tags: [Payments]
+      operationId: createAccount
+      summary: Создать счёт
+      description: Создаёт счёт пользователя из заголовка X-User-ID с нулевым балансом. Тело запроса не требуется.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '201':
+          description: Счёт создан
+        '400':
+          $ref: '#/components/responses/MissingUser'
+        '409':
+          description: Счёт уже существует
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Account already exists
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /accounts/top-up:
+    post:
+      tags: [Payments]
+      operationId: topUpAccount
+      summary: Пополнить счёт
+      description: Пополнение атомарно. Сумма неотрицательная, результат не должен превышать int64.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopUp'
+            examples:
+              normal:
+                summary: Обычное пополнение
+                value: {amount: 100}
+              zero:
+                summary: Нулевое пополнение
+                value: {amount: 0}
+              negative:
+                summary: Отрицательная сумма (400)
+                value: {amount: -1}
+              missing:
+                summary: Сумма отсутствует (400)
+                value: {}
+              fractional:
+                summary: Дробная сумма (400)
+                value: {amount: 1.5}
+              nullAmount:
+                summary: Пустое значение (400)
+                value: {amount: null}
+      responses:
+        '204':
+          description: Баланс обновлён
+        '400':
+          description: Нет user_id, некорректное тело запроса, отрицательная сумма или переполнение
+          content:
+            text/plain:
+              schema:
+                type: string
+              examples:
+                missingUser:
+                  value: User ID is required
+                invalidAmount:
+                  value: A valid amount is required
+                invalidJSON:
+                  value: Invalid JSON body
+                negative:
+                  value: Money amount cannot be negative
+                overflow:
+                  value: Balance overflow
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /accounts/balance:
+    get:
+      tags: [Payments]
+      operationId: viewBalance
+      summary: Посмотреть баланс
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Текущий баланс
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+              examples:
+                empty:
+                  value: {balance: 0}
+                funded:
+                  value: {balance: 60}
+        '400':
+          $ref: '#/components/responses/MissingUser'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders:
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Создать заказ
+      description: |
+        Сохраняет заказ и задачу оплаты в одной транзакции, возвращает 201
+        со статусом NEW. Итог оплаты определяется асинхронно. Отсутствие
+        счёта или нехватка средств приводят к CANCELLED после обработки.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrder'
+            examples:
+              normal:
+                summary: Заказ на 40
+                value: {amount: 40, description: Книга}
+              insufficient:
+                summary: Запрос оплаты выше баланса
+                value: {amount: 1000, description: Дорогой заказ}
+              zero:
+                summary: Заказ с нулевой стоимостью
+                value: {amount: 0, description: Бесплатный товар}
+              noDescription:
+                summary: Заказ без описания
+                value: {amount: 10}
+              negative:
+                summary: Отрицательная сумма (400)
+                value: {amount: -1, description: Некорректный заказ}
+              missing:
+                summary: Сумма отсутствует (400)
+                value: {description: Без суммы}
+              invalidType:
+                summary: Строковая сумма (400)
+                value: {amount: "40"}
+      responses:
+        '201':
+          description: Заказ создан, оплата поставлена в очередь
+          headers:
+            Location:
+              description: Путь для получения статуса заказа
+              schema:
+                type: string
+              example: /orders/EXAMPLE-ORDER-ID/status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: EXAMPLE-ORDER-ID
+                user_id: demo-user
+                amount: 40
+                description: Книга
+                status: NEW
+        '400':
+          description: Нет user_id, некорректное тело запроса или отрицательная сумма
+          content:
+            text/plain:
+              schema:
+                type: string
+              examples:
+                missingUser:
+                  value: User ID is required
+                invalidAmount:
+                  value: A valid amount is required
+                invalidJSON:
+                  value: Invalid JSON body
+                negative:
+                  value: Money amount cannot be negative
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Orders]
+      operationId: getOrders
+      summary: Получить список заказов
+      description: Возвращает все заказы текущего пользователя, включая ещё не оплаченные и отменённые.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Список заказов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+              examples:
+                empty:
+                  summary: Заказов ещё нет
+                  value: []
+                allStatuses:
+                  summary: Заказы с различными статусами
+                  value:
+                    - {id: ORDER-1, user_id: demo-user, amount: 40, description: Книга, status: FINISHED}
+                    - {id: ORDER-2, user_id: demo-user, amount: 1000, description: Дорогой заказ, status: CANCELLED}
+                    - {id: ORDER-3, user_id: demo-user, amount: 10, description: Новый заказ, status: NEW}
+        '400':
+          $ref: '#/components/responses/MissingUser'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{orderID}/status:
+    get:
+      tags: [Orders]
+      operationId: viewOrderStatus
+      summary: Получить статус заказа
+      description: Используйте id из результата создания заказа или списка. Чужие и несуществующие заказы возвращают 404.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+        - name: orderID
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Идентификатор заказа
+      responses:
+        '200':
+          description: Текущий статус заказа
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    $ref: '#/components/schemas/OrderStatus'
+              examples:
+                pending:
+                  summary: Ожидает обработки
+                  value: {status: NEW}
+                paid:
+                  summary: Оплата прошла
+                  value: {status: FINISHED}
+                cancelled:
+                  summary: Оплата не прошла
+                  value: {status: CANCELLED}
+        '400':
+          $ref: '#/components/responses/MissingUser'
+        '404':
+          description: Заказ не найден или принадлежит другому пользователю
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Order not found
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  parameters:
+    UserID:
+      name: X-User-ID
+      in: header
+      required: true
+      description: user_id пользователя, от имени которого выполняется запрос.
+      schema:
+        type: string
+      example: demo-user
+  schemas:
+    Money:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9223372036854775807
+      example: 100
+    TopUp:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+    Balance:
+      type: object
+      required: [balance]
+      properties:
+        balance:
+          $ref: '#/components/schemas/Money'
+    CreateOrder:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+        description:
+          type: string
+          example: Книга
+    OrderStatus:
+      type: string
+      enum: [NEW, FINISHED, CANCELLED]
+    Order:
+      type: object
+      required: [id, user_id, amount, description, status]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+  responses:
+    MissingUser:
+      description: Заголовок X-User-ID отсутствует или пустой
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: User ID is required
+    AccountNotFound:
+      description: Счёт пользователя не найден
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: Account not found
+    InternalError:
+      description: Внутренняя ошибка сервиса, в том числе недоступность базы данных
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: Internal server error
