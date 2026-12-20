@@ -24,13 +24,19 @@ func (repo *PostgresPaymentRepository) AddAccount(
 	ctx context.Context,
 	acc entities.Account,
 ) error {
-	_, err := repo.pool.Exec(
+	result, err := repo.pool.Exec(
 		ctx,
-		"INSERT INTO accounts (user_id, balance) VALUES ($1, $2)",
+		"INSERT INTO accounts (user_id, balance) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
 		acc.GetUserID(),
 		acc.GetBalance(),
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return ports.ErrAccountAlreadyExists
+	}
+	return nil
 }
 
 func (repo *PostgresPaymentRepository) TopUpAccount(

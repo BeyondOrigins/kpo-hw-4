@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"hw-4/internal/payments/ports"
 	"log"
 
@@ -49,11 +50,24 @@ func (c *NatsMessageConsumer) Consume(
 		if err := msg.Ack(); err != nil {
 			log.Printf("ack message: %v", err)
 		}
-	})
+	}, jetstream.ConsumeErrHandler(func(_ jetstream.ConsumeContext, err error) {
+		log.Printf("consume payment command: %v", err)
+	}))
 	if err != nil {
 		return err
 	}
-	defer subscription.Stop()
-	<-ctx.Done()
-	return ctx.Err()
+	defer func() {
+		subscription.Stop()
+		<-subscription.Closed()
+	}()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-subscription.Closed():
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return errors.New("payment consumer stopped unexpectedly")
+	}
 }

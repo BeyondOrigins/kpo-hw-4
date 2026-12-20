@@ -7,6 +7,7 @@ import (
 )
 
 var ErrAccountNotFound = errors.New("Account not found")
+var ErrAccountAlreadyExists = errors.New("Account already exists")
 
 type PaymentRepository interface {
 	AddAccount(ctx context.Context, acc entities.Account) error
